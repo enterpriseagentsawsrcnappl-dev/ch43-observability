@@ -17,11 +17,12 @@ pip install -e ".[test]"
 pytest -q tests/unit --cov=app --cov-report=term
 ```
 
-Full stack (API and PostgreSQL with pgvector):
+Full stack (API, PostgreSQL with pgvector, and the React UI):
 
 ```bash
 docker compose up --build
-# Swagger UI: http://localhost:19043/docs    OpenAPI: http://localhost:19043/openapi.json
+# UI:          http://localhost:18043
+# Swagger UI:  http://localhost:19043/docs    OpenAPI: http://localhost:19043/openapi.json
 ```
 
 The API seeds 24 demo runs for tenant `tenant-demo` on first start. Every call except the health checks needs an `X-Tenant-Id: tenant-demo` header.
@@ -34,6 +35,27 @@ curl -s -H "X-Tenant-Id: tenant-demo" "http://localhost:19043/v1/runs/run-0001/t
 curl -s -X POST -H "X-Tenant-Id: tenant-demo" -H "Content-Type: application/json" \
   -d '{"question":"Break down cost by model for the last 7 days"}' "http://localhost:19043/v1/agent/ask"
 ```
+
+## UI
+
+A React and TypeScript console on port `18043`, built on the same shell as the ch30 studio (Vite, React 18, React Router, vitest). In compose the `ui` service serves the production build with `vite preview` and proxies `/v1`, `/health`, `/openapi.json` and `/docs` to the `api` service. For local development:
+
+```bash
+cd ui
+npm ci
+npm run dev          # http://localhost:18043, proxies to http://localhost:19043
+npm test             # vitest, offline, no backend needed
+npm run build        # typecheck and production build
+```
+
+Left menu, in order:
+
+- **Overview**: KPI cards, latency percentiles (p50, p95, p99), a success ring, an animated flow diagram and a run trace read from `GET /v1/runs/{run_id}/trace`. The time window switch calls `GET /v1/metrics/summary`.
+- **API reference**: every operation in `/openapi.json` with method, path, summary, tags, request and response models, a filter, and links to Swagger UI.
+- **Knowledge Base**: **Term glossary** (20 terms with the code location of each), **About this Project** (purpose, what is and is not implemented, the README's "Not exercised" list, PRD acceptance criteria with status), **Tools & Frameworks** (versions from `pyproject.toml`, `ui/package.json` and the compose file), and **Code explainer** (file-by-file layout, request flow, excerpts from the real files). Each page shows the same four tabs.
+- **Check My Understanding** (bottom of the menu): 9 multiple-choice questions with explanations.
+
+Animations respect `prefers-reduced-motion`. The UI uses no external images, fonts or CDNs.
 
 ## Endpoints
 
@@ -72,7 +94,7 @@ Docs: [architecture](docs/architecture.md), [request flow](docs/request-flow.md)
 
 ## Tests and coverage
 
-- **77 unit tests**, all passing (`tests/unit/`).
+- **77 unit tests**, all passing (`tests/unit/`). **29 UI tests** (`ui/`, vitest): glossary and quiz content, code excerpts checked against the source files, the OpenAPI rendering from a copy of the real `/openapi.json`, the quiz, and the routing for every menu item.
 - **Line coverage of `app/`: 97%.** The uncovered lines are the PostgreSQL store (exercised only by the compose stack) and two lines that build default boto3 clients.
 - Acceptance criteria covered by named tests in `tests/unit/test_acceptance.py`:
   - Latency percentiles match a reference calculation on a fixed dataset: `test_latency_percentiles_match_reference_calculation`.
@@ -123,3 +145,26 @@ Docs: [architecture](docs/architecture.md), [request flow](docs/request-flow.md)
 
 9. **Why does the CloudWatch sink use only the `Window` dimension?**
    CloudWatch charges and indexes by dimension combinations. Tenant, agent or model names as dimensions would multiply the metrics and could carry personal data into the metric store.
+
+## Screenshots
+
+UI pages, captured with headless Chrome from the running compose stack (`ui` on port 18043):
+
+| Page | Screenshot |
+|---|---|
+| Overview: KPI cards, latency percentiles, run trace | ![Overview](docs/screenshots/ui-overview.png) |
+| API reference: every operation from `/openapi.json` | ![API reference](docs/screenshots/ui-api-reference.png) |
+| Knowledge Base: term glossary | ![Term glossary](docs/screenshots/ui-knowledge-glossary.png) |
+| Knowledge Base: About this Project | ![About this Project](docs/screenshots/ui-knowledge-about.png) |
+| Knowledge Base: Tools & Frameworks | ![Tools and frameworks](docs/screenshots/ui-knowledge-tools.png) |
+| Knowledge Base: Code explainer | ![Code explainer](docs/screenshots/ui-knowledge-code.png) |
+| Check My Understanding | ![Check My Understanding](docs/screenshots/ui-check-my-understanding.png) |
+
+API (Swagger UI at `/docs`):
+
+
+**Compose verification (31 Dec 2026):** `docker compose up --build` started the API and PostgreSQL containers, and `GET http://localhost:19043/health/live` returned HTTP 200. Statements elsewhere in this README that say the stack was not run describe the original build pass; this check ran afterwards.
+
+![Swagger UI](docs/screenshots/swagger.png)
+
+Swagger UI (`/docs`), captured from the running docker compose stack.

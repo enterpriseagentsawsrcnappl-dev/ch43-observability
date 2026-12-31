@@ -1,5 +1,5 @@
 # Local stack: the API plus PostgreSQL 16 with pgvector (records and the event store).
-# Run: docker compose up --build   then open http://localhost:19043/docs
+# Run: docker compose up --build   then open http://localhost:18043 (UI) or http://localhost:19043/docs (Swagger)
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -23,3 +23,18 @@ services:
       postgres:
         condition: service_healthy
     ports: ["19043:8000"]
+
+  ui:
+    build: ./ui
+    image: ch43-observability-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      - api
+    ports: ["18043:18043"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18043/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

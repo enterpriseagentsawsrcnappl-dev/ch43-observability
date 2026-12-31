@@ -1,0 +1,1688 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Agent Run Metrics and Trace Viewer (ch43)",
+  "description": "Records agent runs and their events, reports KPIs, latency percentiles, breakdowns by agent and model, hourly time series, and one run's trace in step order. Personal data is masked before storage.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/health/live": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Liveness probe",
+    "operationId": "live_health_live_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Live Health Live Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Readiness probe",
+    "operationId": "ready_health_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ready Health Ready Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/runs": {
+   "post": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Record an agent run (idempotent on run_id)",
+    "operationId": "create_run_v1_runs_post",
+    "parameters": [
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     },
+     "200": {
+      "description": "Identical run already recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "List recorded runs for the tenant",
+    "operationId": "list_runs_v1_runs_get",
+    "parameters": [
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunOut"
+         },
+         "title": "Response List Runs V1 Runs Get"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/runs/{run_id}/events": {
+   "post": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Append one event to a run (idempotent on run_id and seq)",
+    "operationId": "append_event_v1_runs__run_id__events_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^run-[A-Za-z0-9-]{1,60}$",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     },
+     "200": {
+      "description": "Identical event already recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/runs/{run_id}/trace": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Rebuild one run's trace in step order",
+    "operationId": "run_trace_v1_runs__run_id__trace_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^run-[A-Za-z0-9-]{1,60}$",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TraceOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/metrics/summary": {
+   "get": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "KPIs, latency percentiles and token and cost totals for a window",
+    "operationId": "metrics_summary_v1_metrics_summary_get",
+    "parameters": [
+     {
+      "name": "window",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "1h",
+        "24h",
+        "7d"
+       ],
+       "type": "string",
+       "description": "Time window: 1h, 24h or 7d.",
+       "default": "24h",
+       "title": "Window"
+      },
+      "description": "Time window: 1h, 24h or 7d."
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SummaryOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/metrics/breakdown": {
+   "get": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "Metrics per agent or per model",
+    "operationId": "metrics_breakdown_v1_metrics_breakdown_get",
+    "parameters": [
+     {
+      "name": "by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "agent",
+        "model"
+       ],
+       "type": "string",
+       "default": "agent",
+       "title": "By"
+      }
+     },
+     {
+      "name": "window",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "1h",
+        "24h",
+        "7d"
+       ],
+       "type": "string",
+       "description": "Time window: 1h, 24h or 7d.",
+       "default": "24h",
+       "title": "Window"
+      },
+      "description": "Time window: 1h, 24h or 7d."
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BreakdownOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/metrics/timeseries": {
+   "get": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "Hourly run and failure counts for a window",
+    "operationId": "metrics_timeseries_v1_metrics_timeseries_get",
+    "parameters": [
+     {
+      "name": "window",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "1h",
+        "24h",
+        "7d"
+       ],
+       "type": "string",
+       "description": "Time window: 1h, 24h or 7d.",
+       "default": "24h",
+       "title": "Window"
+      },
+      "description": "Time window: 1h, 24h or 7d."
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimeseriesOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/metrics/publish": {
+   "post": {
+    "tags": [
+     "metrics"
+    ],
+    "summary": "Publish KPI values to the configured metrics sink",
+    "operationId": "metrics_publish_v1_metrics_publish_post",
+    "parameters": [
+     {
+      "name": "window",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "1h",
+        "24h",
+        "7d"
+       ],
+       "type": "string",
+       "description": "Time window: 1h, 24h or 7d.",
+       "default": "24h",
+       "title": "Window"
+      },
+      "description": "Time window: 1h, 24h or 7d."
+     },
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublishOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  },
+  "/v1/agent/ask": {
+   "post": {
+    "tags": [
+     "agent"
+    ],
+    "summary": "Ask an operator question; the agent picks one read-only tool",
+    "operationId": "ask_v1_agent_ask_post",
+    "parameters": [
+     {
+      "name": "X-Tenant-Id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Tenant set by the gateway.",
+       "title": "X-Tenant-Id"
+      },
+      "description": "Tenant set by the gateway."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AskOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Unprocessable Entity"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      },
+      "description": "Bad Gateway"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AskIn": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "examples": [
+       "Show the p95 latency for the last 24 hours"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "title": "AskIn"
+   },
+   "AskOut": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "tool": {
+      "type": "string",
+      "title": "Tool"
+     },
+     "args": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Args"
+     },
+     "steps": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "tool",
+     "args",
+     "steps"
+    ],
+    "title": "AskOut"
+   },
+   "BreakdownOut": {
+    "properties": {
+     "window": {
+      "type": "string",
+      "title": "Window"
+     },
+     "by": {
+      "type": "string",
+      "title": "By"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/BreakdownRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "window",
+     "by",
+     "rows"
+    ],
+    "title": "BreakdownOut"
+   },
+   "BreakdownRow": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label",
+      "description": "Masked agent or model name. This is the metric label."
+     },
+     "runs": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Runs"
+     },
+     "calls": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calls"
+     },
+     "success_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Success Rate"
+     },
+     "tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tokens"
+     },
+     "latency_ms_p95": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms P95"
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "title": "Estimated Cost Usd",
+      "default": 0.0
+     }
+    },
+    "type": "object",
+    "required": [
+     "label"
+    ],
+    "title": "BreakdownRow"
+   },
+   "ErrorOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorOut"
+   },
+   "EventIn": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Seq",
+      "description": "Position of the event in the run. Unique per run."
+     },
+     "event_type": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Event Type",
+      "examples": [
+       "tool.call.requested"
+      ]
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Occurred At"
+     },
+     "data": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Data",
+      "description": "Event payload. Personal data is masked on storage."
+     }
+    },
+    "type": "object",
+    "required": [
+     "seq",
+     "event_type",
+     "occurred_at"
+    ],
+    "title": "EventIn"
+   },
+   "EventOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "event_type": {
+      "type": "string",
+      "title": "Event Type"
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Occurred At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "run_id",
+     "seq",
+     "event_type",
+     "occurred_at"
+    ],
+    "title": "EventOut"
+   },
+   "LatencyOut": {
+    "properties": {
+     "p50": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P50"
+     },
+     "p95": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95"
+     },
+     "p99": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P99"
+     },
+     "samples": {
+      "type": "integer",
+      "title": "Samples"
+     }
+    },
+    "type": "object",
+    "required": [
+     "p50",
+     "p95",
+     "p99",
+     "samples"
+    ],
+    "title": "LatencyOut"
+   },
+   "PointOut": {
+    "properties": {
+     "hour": {
+      "type": "string",
+      "title": "Hour"
+     },
+     "runs": {
+      "type": "integer",
+      "title": "Runs"
+     },
+     "failures": {
+      "type": "integer",
+      "title": "Failures"
+     }
+    },
+    "type": "object",
+    "required": [
+     "hour",
+     "runs",
+     "failures"
+    ],
+    "title": "PointOut"
+   },
+   "PublishOut": {
+    "properties": {
+     "sink": {
+      "type": "string",
+      "title": "Sink"
+     },
+     "window": {
+      "type": "string",
+      "title": "Window"
+     },
+     "published": {
+      "type": "integer",
+      "title": "Published"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sink",
+     "window",
+     "published"
+    ],
+    "title": "PublishOut"
+   },
+   "RunIn": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "pattern": "^run-[A-Za-z0-9-]{1,60}$",
+      "title": "Run Id",
+      "description": "Unique run id, for example run-0001.",
+      "examples": [
+       "run-0001"
+      ]
+     },
+     "trace_id": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Trace Id"
+     },
+     "agent_name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Agent Name",
+      "examples": [
+       "support-triage"
+      ]
+     },
+     "model": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Model",
+      "examples": [
+       "model-alpha"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "waiting_approval",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "prompt_tokens": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Prompt Tokens",
+      "default": 0
+     },
+     "completion_tokens": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Completion Tokens",
+      "default": 0
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Estimated Cost Usd",
+      "default": 0.0
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "trace_id",
+     "agent_name",
+     "model",
+     "status",
+     "created_at"
+    ],
+    "title": "RunIn"
+   },
+   "RunOut": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "trace_id": {
+      "type": "string",
+      "title": "Trace Id"
+     },
+     "agent_name": {
+      "type": "string",
+      "title": "Agent Name"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "trace_id",
+     "agent_name",
+     "model",
+     "status",
+     "created_at",
+     "latency_ms"
+    ],
+    "title": "RunOut"
+   },
+   "StepOut": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "event_type": {
+      "type": "string",
+      "title": "Event Type"
+     },
+     "start_ms": {
+      "type": "number",
+      "title": "Start Ms"
+     },
+     "duration_ms": {
+      "type": "number",
+      "title": "Duration Ms"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "attributes": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Attributes",
+      "description": "Allowlisted, masked attributes only."
+     }
+    },
+    "type": "object",
+    "required": [
+     "seq",
+     "name",
+     "kind",
+     "event_type",
+     "start_ms",
+     "duration_ms",
+     "status",
+     "attributes"
+    ],
+    "title": "StepOut"
+   },
+   "SummaryOut": {
+    "properties": {
+     "window": {
+      "type": "string",
+      "title": "Window"
+     },
+     "runs_total": {
+      "type": "integer",
+      "title": "Runs Total"
+     },
+     "runs_by_status": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Runs By Status"
+     },
+     "success_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Success Rate",
+      "description": "Succeeded divided by finished runs (succeeded, failed, cancelled)."
+     },
+     "latency_ms": {
+      "$ref": "#/components/schemas/LatencyOut"
+     },
+     "prompt_tokens": {
+      "type": "integer",
+      "title": "Prompt Tokens"
+     },
+     "completion_tokens": {
+      "type": "integer",
+      "title": "Completion Tokens"
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "title": "Estimated Cost Usd"
+     },
+     "tool_calls": {
+      "type": "integer",
+      "title": "Tool Calls"
+     },
+     "policy_denials": {
+      "type": "integer",
+      "title": "Policy Denials"
+     },
+     "waiting_approval": {
+      "type": "integer",
+      "title": "Waiting Approval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "window",
+     "runs_total",
+     "runs_by_status",
+     "success_rate",
+     "latency_ms",
+     "prompt_tokens",
+     "completion_tokens",
+     "estimated_cost_usd",
+     "tool_calls",
+     "policy_denials",
+     "waiting_approval"
+    ],
+    "title": "SummaryOut"
+   },
+   "TimeseriesOut": {
+    "properties": {
+     "window": {
+      "type": "string",
+      "title": "Window"
+     },
+     "bucket": {
+      "type": "string",
+      "title": "Bucket"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/PointOut"
+      },
+      "type": "array",
+      "title": "Points"
+     }
+    },
+    "type": "object",
+    "required": [
+     "window",
+     "bucket",
+     "points"
+    ],
+    "title": "TimeseriesOut"
+   },
+   "TraceOut": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "trace_id": {
+      "type": "string",
+      "title": "Trace Id"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/StepOut"
+      },
+      "type": "array",
+      "title": "Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "trace_id",
+     "steps"
+    ],
+    "title": "TraceOut"
+   }
+  }
+ }
+}
